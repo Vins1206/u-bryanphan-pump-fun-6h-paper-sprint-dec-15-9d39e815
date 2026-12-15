@@ -20,15 +20,15 @@ Strategy (momentum scalp with hard risk exits):
 import json
 import sys
 
-BUY_LAMPORTS = 30_000_000          # 0.03 SOL per entry
-MAX_OPEN = 15
-MAX_ORDERS = 6
-TAKE_PROFIT = 1.55
-STOP_LOSS = 0.68
-TRAIL_ARM = 1.35
-TRAIL_DROP = 0.78
-TIME_STOP_SEC = 1200
-TIME_STOP_SLOTS = 3000
+BUY_LAMPORTS = 50_000_000          # 0.05 SOL per entry
+MAX_OPEN = 8
+MAX_ORDERS = 4
+TAKE_PROFIT = 1.35
+STOP_LOSS = 0.80
+TRAIL_ARM = 1.25
+TRAIL_DROP = 0.85
+TIME_STOP_SEC = 600
+TIME_STOP_SLOTS = 1500
 
 
 class Bot:
@@ -39,6 +39,7 @@ class Bot:
         self.entry = {}      # mint -> (block_time, slot) of our buy fill
         self.peak = {}       # mint -> best value/cost ratio seen
         self.pending_buy = set()
+        self.traded = set()  # one round trip per coin, never re-enter
         self.counter = 0
 
     def cid(self):
@@ -109,6 +110,7 @@ class Bot:
         elif fill.get("side") == "sell":
             self.entry.pop(mint, None)
             self.peak.pop(mint, None)
+            self.traded.add(mint)
 
     def sell_orders(self, positions, now_time, now_slot):
         orders = []
@@ -146,18 +148,19 @@ class Bot:
             return []
         scored = []
         for mint, c in self.coins.items():
-            if mint in held or mint in self.pending_buy or c["done"]:
+            if (mint in held or mint in self.pending_buy
+                    or mint in self.traded or c["done"]):
                 continue
             if not c["price"] or not c["first"]:
                 continue
-            if c["buys"] < 3 or c["buy_vol"] < 2 * max(c["sell_vol"], 1):
+            if c["buys"] < 6 or c["buy_vol"] < 3 * max(c["sell_vol"], 1):
                 continue
-            if c["buy_vol"] < 500_000_000:  # under 0.5 SOL of flow: dust
+            if c["buy_vol"] < 1_000_000_000:  # under 1 SOL of flow: dust
                 continue
             move = c["price"] / c["first"]
-            if move < 1.12 or move > 3.0:
+            if move < 1.05 or move > 1.6:
                 continue
-            if not (2_000_000_000 <= c["real_sol"] <= 60_000_000_000):
+            if not (5_000_000_000 <= c["real_sol"] <= 40_000_000_000):
                 continue
             score = move * (c["buy_vol"] / max(c["sell_vol"], 1))
             scored.append((-score, mint))
