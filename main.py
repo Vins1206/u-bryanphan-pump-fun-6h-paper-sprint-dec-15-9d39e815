@@ -20,15 +20,15 @@ Strategy (momentum scalp with hard risk exits):
 import json
 import sys
 
-BUY_LAMPORTS = 20_000_000          # 0.02 SOL per entry
+BUY_LAMPORTS = 30_000_000          # 0.03 SOL per entry
 MAX_OPEN = 10
 MAX_ORDERS = 4
-TAKE_PROFIT = 1.25
+TAKE_PROFIT = 1.30
 STOP_LOSS = 0.85
-TRAIL_ARM = 1.20
-TRAIL_DROP = 0.88
-TIME_STOP_SEC = 300
-TIME_STOP_SLOTS = 750
+TRAIL_ARM = 1.25
+TRAIL_DROP = 0.85
+TIME_STOP_SEC = 600
+TIME_STOP_SLOTS = 1500
 
 
 class Bot:
@@ -57,6 +57,7 @@ class Bot:
         return self.coins.setdefault(mint, {
             "first": None, "price": None, "buys": 0, "sells": 0,
             "buy_vol": 0, "sell_vol": 0, "real_sol": 0, "done": False,
+            "buyers": set(),
         })
 
     def on_event(self, ev):
@@ -81,6 +82,8 @@ class Bot:
         if ev.get("is_buy"):
             c["buys"] += 1
             c["buy_vol"] += amount
+            if ev.get("user"):
+                c["buyers"].add(ev["user"])
         else:
             c["sells"] += 1
             c["sell_vol"] += amount
@@ -153,14 +156,16 @@ class Bot:
                 continue
             if not c["price"] or not c["first"]:
                 continue
-            if c["buys"] < 2 or c["buy_vol"] < 2 * max(c["sell_vol"], 1):
+            if c["buys"] < 4 or len(c["buyers"]) < 4:
                 continue
-            if c["buy_vol"] < 300_000_000:  # under 0.3 SOL of flow: dust
+            if c["sell_vol"] > c["buy_vol"] // 10:  # near-zero selling
+                continue
+            if c["buy_vol"] < 500_000_000:  # under 0.5 SOL of flow: dust
                 continue
             move = c["price"] / c["first"]
-            if move < 1.0 or move > 1.3:
+            if move < 1.05 or move > 1.5:
                 continue
-            if not (500_000_000 <= c["real_sol"] <= 10_000_000_000):
+            if not (1_000_000_000 <= c["real_sol"] <= 20_000_000_000):
                 continue
             score = move * (c["buy_vol"] / max(c["sell_vol"], 1))
             scored.append((-score, mint))
