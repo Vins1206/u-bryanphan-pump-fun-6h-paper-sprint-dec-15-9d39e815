@@ -6,7 +6,7 @@ one reply per batch on stdout. Paper money only, no network.
 Strategy (momentum scalp with hard risk exits):
 - Track every mint's bonding-curve price (virtual SOL / virtual
   tokens), buy/sell flow, and real SOL reserves from trade events.
-- Buy 0.05 SOL only into fresh coins showing real traction: at
+- Buy 0.03 SOL only into fresh coins showing real traction: at
   least 4 distinct buyers, near-zero selling, price up 5-50% from
   first sight, and 1-20 SOL of real reserves (past the empty-curve
   rug zone, before the curve is nearly complete). At most 32
@@ -21,7 +21,7 @@ Strategy (momentum scalp with hard risk exits):
 import json
 import sys
 
-BUY_LAMPORTS = 50_000_000          # 0.05 SOL per entry
+BUY_LAMPORTS = 30_000_000          # 0.03 SOL per entry
 MAX_TRADES = 32                    # just above the 20-coin minimum bar
 MAX_OPEN = 10
 MAX_ORDERS = 4
@@ -111,6 +111,7 @@ class Bot:
             return
         if fill.get("side") == "buy":
             self.pending_buy.discard(mint)
+            self.entries += 1  # only filled buys count toward the cap
             self.entry.setdefault(mint, (now_time, now_slot))
             self.peak.setdefault(mint, 1.0)
         elif fill.get("side") == "sell":
@@ -179,7 +180,6 @@ class Bot:
             if cash < BUY_LAMPORTS * (len(orders) + 1):
                 break
             self.pending_buy.add(mint)
-            self.entries += 1
             orders.append({
                 "side": "buy", "client_id": self.cid(), "mint": mint,
                 "quote_lamports": str(BUY_LAMPORTS),
