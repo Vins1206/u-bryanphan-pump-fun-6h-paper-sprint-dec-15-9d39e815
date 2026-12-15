@@ -6,21 +6,23 @@ one reply per batch on stdout. Paper money only, no network.
 Strategy (momentum scalp with hard risk exits):
 - Track every mint's bonding-curve price (virtual SOL / virtual
   tokens), buy/sell flow, and real SOL reserves from trade events.
-- Buy 0.03 SOL only into fresh coins showing real traction: at
-  least 3 buys, buy volume at least twice sell volume, price up
-  12-200% from first sight, and 2-60 SOL of real reserves (past
-  the empty-curve rug zone, before the curve is nearly complete).
-- Sell on +55% take-profit, -32% stop-loss, a 22% trailing stop
-  once up 35%, or a 20-minute time stop — whichever fires first.
-  Small fixed size across many coins keeps any single rug cheap
-  and clears the 20 round-trip minimum bar with room to spare.
+- Buy 0.05 SOL only into fresh coins showing real traction: at
+  least 4 distinct buyers, near-zero selling, price up 5-50% from
+  first sight, and 1-20 SOL of real reserves (past the empty-curve
+  rug zone, before the curve is nearly complete). At most 32
+  entries — just above the 20-coin minimum bar — because every
+  extra round trip pays ~2.5% in curve fees.
+- Sell on +30% take-profit, -15% stop-loss, a 15% trailing stop
+  once up 25%, or a 10-minute time stop — whichever fires first.
+  One round trip per coin, never re-enter.
 - Fully deterministic: candidates are sorted by score then mint,
   no randomness, no wall clock (event block_time / slots only).
 """
 import json
 import sys
 
-BUY_LAMPORTS = 30_000_000          # 0.03 SOL per entry
+BUY_LAMPORTS = 50_000_000          # 0.05 SOL per entry
+MAX_TRADES = 32                    # just above the 20-coin minimum bar
 MAX_OPEN = 10
 MAX_ORDERS = 4
 TAKE_PROFIT = 1.30
@@ -40,6 +42,7 @@ class Bot:
         self.peak = {}       # mint -> best value/cost ratio seen
         self.pending_buy = set()
         self.traded = set()  # one round trip per coin, never re-enter
+        self.entries = 0
         self.counter = 0
 
     def cid(self):
@@ -147,6 +150,7 @@ class Bot:
         return orders
 
     def buy_orders(self, held, cash, slots_left):
+        slots_left = min(slots_left, MAX_TRADES - self.entries)
         if slots_left <= 0 or cash < BUY_LAMPORTS:
             return []
         scored = []
@@ -175,6 +179,7 @@ class Bot:
             if cash < BUY_LAMPORTS * (len(orders) + 1):
                 break
             self.pending_buy.add(mint)
+            self.entries += 1
             orders.append({
                 "side": "buy", "client_id": self.cid(), "mint": mint,
                 "quote_lamports": str(BUY_LAMPORTS),
