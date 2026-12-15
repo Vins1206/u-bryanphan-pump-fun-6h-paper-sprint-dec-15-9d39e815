@@ -20,15 +20,15 @@ Strategy (momentum scalp with hard risk exits):
 import json
 import sys
 
-BUY_LAMPORTS = 50_000_000          # 0.05 SOL per entry
-MAX_OPEN = 8
+BUY_LAMPORTS = 100_000_000         # 0.1 SOL per entry
+MAX_OPEN = 6
 MAX_ORDERS = 4
-TAKE_PROFIT = 1.35
-STOP_LOSS = 0.80
-TRAIL_ARM = 1.25
-TRAIL_DROP = 0.85
-TIME_STOP_SEC = 600
-TIME_STOP_SLOTS = 1500
+TAKE_PROFIT = 99.0                 # no cap: let skewed winners run
+STOP_LOSS = 0.75
+TRAIL_ARM = 1.50
+TRAIL_DROP = 0.70
+TIME_STOP_SEC = 3600
+TIME_STOP_SLOTS = 9000
 
 
 class Bot:
@@ -153,14 +153,14 @@ class Bot:
                 continue
             if not c["price"] or not c["first"]:
                 continue
-            if c["buys"] < 6 or c["buy_vol"] < 3 * max(c["sell_vol"], 1):
+            if c["buys"] < 8 or c["buy_vol"] < 2 * max(c["sell_vol"], 1):
                 continue
             if c["buy_vol"] < 1_000_000_000:  # under 1 SOL of flow: dust
                 continue
             move = c["price"] / c["first"]
-            if move < 1.05 or move > 1.6:
+            if move < 1.2 or move > 2.5:
                 continue
-            if not (5_000_000_000 <= c["real_sol"] <= 40_000_000_000):
+            if not (3_000_000_000 <= c["real_sol"] <= 50_000_000_000):
                 continue
             score = move * (c["buy_vol"] / max(c["sell_vol"], 1))
             scored.append((-score, mint))
